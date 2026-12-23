@@ -65,12 +65,43 @@ export declare enum ClientIdentifier {
     okhttp4_android_10 = "okhttp4_android_10",
     okhttp4_android_11 = "okhttp4_android_11",
     okhttp4_android_12 = "okhttp4_android_12",
-    okhttp4_android_13 = "okhttp4_android_13"
+    okhttp4_android_13 = "okhttp4_android_13",
+    chrome_130_PSK = "chrome_130_PSK",
+    chrome_133 = "chrome_133",
+    chrome_133_PSK = "chrome_133_PSK",
+    chrome_144 = "chrome_144",
+    chrome_144_PSK = "chrome_144_PSK",
+    chrome_146 = "chrome_146",
+    chrome_146_PSK = "chrome_146_PSK",
+    chrome_150 = "chrome_150",
+    chrome_150_PSK = "chrome_150_PSK",
+    chrome_152 = "chrome_152",
+    chrome_152_PSK = "chrome_152_PSK",
+    chrome_154 = "chrome_154",
+    chrome_154_PSK = "chrome_154_PSK",
+    brave_146 = "brave_146",
+    brave_146_PSK = "brave_146_PSK",
+    safari_27_2 = "safari_27_2",
+    safari_ios_18_5 = "safari_ios_18_5",
+    safari_ios_26_0 = "safari_ios_26_0",
+    firefox_135 = "firefox_135",
+    firefox_146_PSK = "firefox_146_PSK",
+    firefox_147 = "firefox_147",
+    firefox_147_PSK = "firefox_147_PSK",
+    firefox_148 = "firefox_148",
+    chrome_159 = "chrome_159",
+    chrome_159_PSK = "chrome_159_PSK",
+    edge_159 = "edge_159",
+    edge_159_PSK = "edge_159_PSK",
+    brave_159 = "brave_159",
+    brave_159_PSK = "brave_159_PSK"
 }
 
 export interface SessionOptions {
     sessionId?: string;
     hexClientHello?: string;
+    /** Shuffle the TLS extensions on every connection, like Chromium browsers do. */
+    randomTlsExtensionOrder?: boolean;
     clientIdentifier?: ClientIdentifier;
     headers?: OutgoingHttpHeaders;
     headerOrder?: string[];

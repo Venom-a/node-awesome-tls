@@ -1,55 +1,57 @@
-import { OutgoingHttpHeaders } from "http2";
-import { CertCompressionAlgo, H2Settings, KeyShareCurves, Methods, PriorityFrames, PriorityParam, PseudoHeaderOrder, SupportedSignatureAlgorithms, SupportedVersions, TransportOptions } from "./session";
+import { Methods } from "./session";
 export interface Payload {
-    catchPanics: boolean;
     customTlsClient?: CustomTlsClient;
     tlsClientIdentifier?: string;
-    transportOptions?: TransportOptions;
+    withRandomTLSExtensionOrder?: boolean;
     followRedirects: boolean;
-    forceHttp1: boolean;
-    headerOrder: OutgoingHttpHeaders[];
-    headers: OutgoingHttpHeaders;
+    headerOrder: string[];
+    headers: Record<string, string>;
     connectHeaders: Record<string, string[]>;
     insecureSkipVerify: boolean;
     isByteRequest: boolean;
     isByteResponse: boolean;
     isRotatingProxy: boolean;
     proxyUrl: string;
-    requestBody: string;
+    requestBody: string | null;
     requestCookies: {
         name: string;
         value: string;
+        path?: string;
     }[];
     requestHostOverride: string | null;
     requestMethod: Methods;
-    requestUrl: string | URL;
+    requestUrl: string;
     disableIPV6: boolean;
     disableIPV4: boolean;
     localAddress: string | null;
     sessionId: string;
-    serverNameOverwrite?: string;
-    streamOutputBlockSize?: number | null;
-    streamOutputEOFSymbol?: string | null;
-    streamOutputPath?: string | null;
+    serverNameOverwrite: string;
     timeoutMilliseconds: number;
     withDebug: boolean;
-    withDefaultCookieJar: boolean;
-    withoutCookieJar: boolean;
-    withRandomTLSExtensionOrder: boolean;
 }
-interface CustomTlsClient {
+export interface CustomTlsClient {
     ja3String: string;
-    h2Settings: H2Settings;
-    h2SettingsOrder: (keyof H2Settings)[];
-    pseudoHeaderOrder: PseudoHeaderOrder[];
-    connectionFlow: number;
-    priorityFrames: PriorityFrames[];
-    headerPriority: PriorityParam;
-    certCompressionAlgo: CertCompressionAlgo;
-    supportedVersions: SupportedVersions[];
-    supportedSignatureAlgorithms: SupportedSignatureAlgorithms[];
-    keyShareCurves: KeyShareCurves[];
+    supportedSignatureAlgorithms: string[];
+    supportedDelegatedCredentialsAlgorithms: string[];
+    supportedVersions: string[];
+    keyShareCurves: string[];
     alpnProtocols: string[];
     alpsProtocols: string[];
+    certCompressionAlgos: string[];
+    recordSizeLimit: number;
+    trustAnchorsPayload: string;
+    ECHCandidateCipherSuites?: {
+        kdfId: string;
+        aeadId: string;
+    }[];
+    ECHCandidatePayloads?: number[];
+    h2Settings: Record<string, number>;
+    h2SettingsOrder: string[];
+    pseudoHeaderOrder: string[];
+    connectionFlow: number;
+    headerPriority?: {
+        streamDep: number;
+        exclusive: boolean;
+        weight: number;
+    };
 }
-export {};

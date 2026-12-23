@@ -1,13 +1,19 @@
-import { Piscina } from "piscina";
+import { InitOptions } from "./tlsClient";
+import { Payload } from "../interface/payload";
+import { TlsResponse } from "../interface";
 export declare class Client {
     private static instance;
-    private static ready;
     private static readyPromise;
-    private _pool;
+    private library;
+    private pool;
     private constructor();
-    static init(): Promise<void>;
+    static init(options?: InitOptions): Promise<void>;
     static destroy(): Promise<void>;
     static getInstance(): Client;
-    get pool(): Piscina;
     static isReady(): boolean;
+    request(payload: Partial<Payload>): Promise<TlsResponse>;
+    destroySession(sessionId: string): {
+        id: string;
+        success: boolean;
+    };
 }

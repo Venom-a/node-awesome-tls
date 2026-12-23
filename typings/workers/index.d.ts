@@ -1,5 +1,6 @@
-export declare function request(payload: string): any;
-export declare function destroySession(payload: string): any;
-export declare function destroyAll(): any;
-export declare function freeMemory(payload: string): any;
-export default request;
+import { TlsResponse } from "../interface";
+declare function request(task: {
+    payload: string;
+    isByteResponse: boolean;
+}): TlsResponse;
+export = request;

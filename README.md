@@ -1,10 +1,10 @@
 <div align="center">
   <h1>node-awesome-tls</h1>
-  <p>Advanced TLS fingerprinting library powered by <a href="https://github.com/sleeyax/burp-awesome-tls">burp-awesome-tls</a>.<br/>Spoof any browser's exact TLS handshake using <b>Hex Client Hello</b> from Wireshark or named browser profiles.</p>
+  <p>Advanced TLS fingerprinting library powered by <a href="https://github.com/bogdanfinn/tls-client">tls-client</a>.<br/>Spoof any browser's exact TLS handshake using <b>Hex Client Hello</b> from Wireshark or named browser profiles.</p>
   <p>
     <a href="https://www.npmjs.com/package/node-awesome-tls"><img src="https://img.shields.io/npm/v/node-awesome-tls" alt="NPM version" /></a>
     <a href="https://www.npmjs.com/package/node-awesome-tls"><img src="https://img.shields.io/npm/dt/node-awesome-tls" alt="NPM downloads" /></a>
-    <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen" alt="Node version" />
+    <img src="https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen" alt="Node version" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="License" />
   </p>
 </div>
@@ -15,7 +15,7 @@
 
 Changing the `User-Agent` header alone is not enough to fool modern bot detection. Servers use **TLS Fingerprinting** (JA3, JA4) to identify the real client behind a request — regardless of what headers say.
 
-`node-awesome-tls` defeats this by spoofing the exact TLS handshake of any browser or device, including byte-for-byte replays of real captures from Wireshark. It bypasses WAFs like Cloudflare, PerimeterX, Akamai, and DataDome.
+`node-awesome-tls` defeats this by spoofing the exact TLS handshake of any browser or device, including replays of real captures from Wireshark. It bypasses WAFs like Cloudflare, PerimeterX, Akamai, and DataDome.
 
 ---
 
@@ -25,14 +25,14 @@ Changing the `User-Agent` header alone is not enough to fool modern bot detectio
 Your Node.js code
       │
       ▼
-node-awesome-tls  ──→  awesome-tls Go server (auto-started)
+node-awesome-tls  ──→  tls-client shared library (loaded into the Node process)
                                │
                                │  Real HTTPS with spoofed TLS fingerprint
                                ▼
                          Target website
 ```
 
-The Go server binary is **downloaded automatically** on first `initTLS()` call and **started/stopped automatically** — no Go installation, no manual steps.
+There is no server, port or extra process. The shared library from [bogdanfinn/tls-client](https://github.com/bogdanfinn/tls-client) is **downloaded automatically** on the first `initTLS()` call, checked against a pinned SHA-256, and called through [koffi](https://koffi.dev). Requests run in worker threads, so they never block your code.
 
 ---
 
@@ -50,7 +50,7 @@ npm install node-awesome-tls
 const { Session, ClientIdentifier, initTLS, destroyTLS } = require("node-awesome-tls");
 
 (async () => {
-  await initTLS(); // downloads binary if needed, starts server
+  await initTLS(); // downloads the native library if needed, then loads it
 
   const session = new Session({
     clientIdentifier: ClientIdentifier.chrome_131,
@@ -73,7 +73,9 @@ const { Session, ClientIdentifier, initTLS, destroyTLS } = require("node-awesome
 
 ### Hex Client Hello (Wireshark capture)
 
-The most powerful mode — replays a real browser's exact TLS handshake byte-for-byte.
+The most powerful mode — rebuilds a real browser's TLS handshake from a capture: same ciphers, extensions, order and values.
+
+Random values, key shares and the server name are generated for each connection, and ECH is sent as GREASE. If the capture contains something the native library can't reproduce, `new Session()` throws instead of sending a different fingerprint. A ClientHello contains no HTTP/2 settings, so Firefox's are used for Firefox captures and Chrome's for everything else.
 
 ```javascript
 const { Session, initTLS, destroyTLS } = require("node-awesome-tls");
@@ -172,19 +174,24 @@ const data = await response.json();
 
 ## API
 
-### `initTLS()`
+### `initTLS(options?)`
 
-Downloads the server binary if not present, then starts it. Must be called before any `Session`.
+Downloads the native library if not present, then loads it. Must be called before any request.
 
 ```javascript
 await initTLS();
+await initTLS({ maxConcurrency: 100 });
 ```
+
+| Property | Type | Description |
+|---|---|---|
+| `maxConcurrency` | `number` | Maximum requests in flight at once; more are queued (default: `32`). Each one uses a thread and about 14 MB of memory. Threads start on demand and stop after 30 seconds idle. |
 
 ---
 
 ### `destroyTLS()`
 
-Stops the server and cleans up all sessions.
+Closes all sessions and worker threads. Requests that are already running are waited for (up to their `timeout`); `process.exit()` waits for them too.
 
 ```javascript
 await destroyTLS();
@@ -200,14 +207,15 @@ await destroyTLS();
 |---|---|---|
 | `hexClientHello` | `string` | Raw TLS Client Hello hex stream from Wireshark. **Highest priority.** |
 | `clientIdentifier` | `ClientIdentifier` | Named browser fingerprint e.g. `ClientIdentifier.chrome_131`. |
-| `sessionId` | `string` | Custom session ID. Auto-generated if not provided. |
+| `randomTlsExtensionOrder` | `boolean` | Shuffle the TLS extensions on every connection, as real Chromium browsers do. On by default for the `_159` profiles, off for all others. |
+| `sessionId` | `string` | Custom session ID. Sessions with the same ID share connections and cookies. Auto-generated if not provided. |
 | `headers` | `object` | Default headers for all requests in this session. |
 | `headerOrder` | `string[]` | Default header order for all requests. |
 | `connectHeaders` | `object` | Headers for CONNECT requests (proxy tunneling). |
 | `proxy` | `string` | Proxy for all requests. Format: `http://user:pass@ip:port` |
 | `isRotatingProxy` | `boolean` | Set `true` for rotating proxies. |
-| `timeout` | `number` | Request timeout in milliseconds. |
-| `insecureSkipVerify` | `boolean` | Skip SSL certificate verification. |
+| `timeout` | `number` | Request timeout in milliseconds (default: `30000`). |
+| `insecureSkipVerify` | `boolean` | Skip SSL certificate verification (default: `false`). |
 | `serverNameOverwrite` | `string` | Override the SNI hostname. |
 | `localAddress` | `string` | Bind requests to a specific local IP address. |
 | `disableIPV4` | `boolean` | Disable IPv4. |
@@ -237,10 +245,10 @@ await destroyTLS();
 | Parameter | Type | Description |
 |---|---|---|
 | `headers` | `object` | Request headers (overrides session headers). |
-| `body` | `any` | Request body for POST/PUT/PATCH. |
+| `body` | `any` | Request body for POST/PUT/PATCH. Strings and `Buffer`s are sent as is, other values as JSON. |
 | `proxy` | `string` | Per-request proxy. Format: `http://user:pass@ip:port` |
 | `isRotatingProxy` | `boolean` | Set `true` for rotating proxies. |
-| `cookies` | `object` | Cookies to send. |
+| `cookies` | `object` | Cookies to send. They are kept for the rest of the session. |
 | `followRedirects` | `boolean` | Follow redirects (default: `false`). |
 | `byteResponse` | `boolean` | Return body as plain base64 (for binary responses). |
 | `hostOverride` | `string` | Override the Host header. |
@@ -251,13 +259,15 @@ await destroyTLS();
 
 ### Response
 
+Failed requests (DNS, TLS, proxy, timeout) reject with a `TlsClientError`.
+
 | Property | Type | Description |
 |---|---|---|
 | `ok` | `boolean` | `true` if status 200–299. |
 | `status` | `number` | HTTP status code. |
 | `headers` | `object` | Response headers. |
 | `body` | `string` | Body as text, or base64 if `byteResponse: true`. |
-| `cookies` | `object` | Response cookies. |
+| `cookies` | `object` | All session cookies that apply to the final URL. |
 | `url` | `string` | Final URL after redirects. |
 
 | Method | Description |
@@ -273,19 +283,34 @@ await destroyTLS();
 ```
 chrome_103  chrome_104  chrome_105  chrome_106  chrome_107  chrome_108
 chrome_109  chrome_110  chrome_111  chrome_112  chrome_116_PSK
-chrome_116_PSK_PQ  chrome_117  chrome_120  chrome_124  chrome_131  chrome_131_psk
+chrome_116_PSK_PQ  chrome_117  chrome_120  chrome_124  chrome_130_PSK
+chrome_131  chrome_131_psk  chrome_133  chrome_133_PSK  chrome_144  chrome_144_PSK
+chrome_146  chrome_146_PSK  chrome_150  chrome_150_PSK  chrome_152  chrome_152_PSK
+chrome_154  chrome_154_PSK  chrome_159  chrome_159_PSK
 ```
 
 **Firefox**
 ```
 firefox_102  firefox_104  firefox_105  firefox_106  firefox_108  firefox_110
-firefox_117  firefox_120  firefox_123  firefox_132  firefox_133
+firefox_117  firefox_120  firefox_123  firefox_132  firefox_133  firefox_135
+firefox_146_PSK  firefox_147  firefox_147_PSK  firefox_148
 ```
 
 **Safari**
 ```
-safari_15_6_1  safari_16_0  safari_ipad_15_6
+safari_15_6_1  safari_16_0  safari_27_2  safari_ipad_15_6
 safari_ios_15_5  safari_ios_15_6  safari_ios_16_0  safari_ios_17_0  safari_ios_18_0
+safari_ios_18_5  safari_ios_26_0
+```
+
+**Edge**
+```
+edge_159  edge_159_PSK
+```
+
+**Brave**
+```
+brave_146  brave_146_PSK  brave_159  brave_159_PSK
 ```
 
 **Opera**
@@ -310,7 +335,7 @@ confirmed_ios  confirmed_android  cloudscraper
 ## Fingerprint Priority
 
 ```
-1. hexClientHello    ← exact byte-for-byte Wireshark capture
+1. hexClientHello    ← Wireshark capture
 2. clientIdentifier  ← named browser profile
 3. chrome_131        ← default fallback
 ```
@@ -319,20 +344,19 @@ confirmed_ios  confirmed_android  cloudscraper
 
 ## Supported Platforms
 
-| Platform | Architecture | Binary |
-|---|---|---|
-| Windows | x64 | `awesome-tls-server-windows-64.exe` |
-| Linux | x64 | `awesome-tls-server-linux-amd64` |
-| macOS | Intel (x64) | `awesome-tls-server-darwin-amd64` |
-| macOS | Apple Silicon (arm64) | `awesome-tls-server-darwin-arm64` |
+| Platform | Architectures |
+|---|---|
+| Windows | x64, ia32 |
+| Linux (glibc) | x64, arm64, armv7 |
+| Linux (musl, e.g. Alpine) | x64 |
+| macOS | x64, arm64 |
 
 ---
 
 ## References
 
-- **[sleeyax/burp-awesome-tls](https://github.com/sleeyax/burp-awesome-tls)** — Go server powering TLS fingerprint spoofing and hexClientHello support.
 - **[Sahil1337/node-tls-client](https://github.com/Sahil1337/node-tls-client)** — Original Node.js TLS client this library is API-compatible with.
-- **[bogdanfinn/tls-client](https://github.com/bogdanfinn/tls-client)** — Underlying Go TLS client providing all named browser profiles.
+- **[bogdanfinn/tls-client](https://github.com/bogdanfinn/tls-client)** — The native library that makes the requests and provides all named browser profiles.
 - **[bogdanfinn/utls](https://github.com/bogdanfinn/utls)** — uTLS fork enabling raw ClientHello fingerprinting.
 - **[refraction-networking/utls](https://github.com/refraction-networking/utls)** — Original uTLS library for TLS fingerprint impersonation.
 

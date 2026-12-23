@@ -1,18 +1,12 @@
-import { KoffiFunction } from "koffi";
+import { TlsResponse } from "./session";
 export interface TlsNativeLibrary {
-    request: KoffiFunction;
-    freeMemory: KoffiFunction;
-    destroyAll: KoffiFunction;
-    destroySession: KoffiFunction;
+    request(payload: string): TlsResponse;
+    destroySession(payload: string): {
+        id: string;
+        success: boolean;
+    };
+    destroyAll(): {
+        id: string;
+        success: boolean;
+    };
 }
-type ArchMap = {
-    [arch: string]: FileInfo;
-};
-export type FileInfo = {
-    name: string;
-    downloadName: string;
-};
-export type PlatformMap = {
-    [platform: string]: ArchMap;
-};
-export {};

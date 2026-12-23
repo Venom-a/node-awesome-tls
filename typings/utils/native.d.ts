@@ -1,10 +1,5 @@
-/**
- * Loads and handles functionality related to shared library management.
- */
 import { TlsNativeLibrary } from "../interface/native";
-export declare class LibraryHandler {
-    private static path;
-    static validateFile(): Promise<void>;
-    static retrieveLibrary(): TlsNativeLibrary;
-    private static retrieveFileInfo;
-}
+/** Downloads the shared library for this platform if needed and returns its path. */
+export declare function ensureLibrary(): Promise<string>;
+/** Loads the shared library. Its functions block the calling thread. */
+export declare function loadLibrary(libPath: string): TlsNativeLibrary;

@@ -29,7 +29,7 @@ class Cookies extends tough_cookie_1.CookieJar {
             return {};
         const result = {};
         await Promise.all(Object.entries(cookies).map(async ([key, value]) => {
-            const cookie = await this.setCookie(`${key}=${value}`, url);
+            const cookie = await this.setCookie(`${key}=${value}; Path=/`, url);
             result[cookie.key] = cookie.value;
         }));
         return result;
@@ -46,7 +46,7 @@ class Cookies extends tough_cookie_1.CookieJar {
      */
     async mergeCookies(cookies, url) {
         return Promise.all(Object.entries(cookies).map(async ([key, value]) => {
-            const cookie = await this.setCookie(`${key}=${value}`, url);
+            const cookie = await this.setCookie(`${key}=${value}; Path=/`, url);
             return {
                 name: cookie.key,
                 value: cookie.value,

@@ -1,65 +1,68 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Client = void 0;
-
+const path = require("path");
+const { Piscina } = require("piscina");
 const native_1 = require("../utils/native");
-const utils_1  = require("../utils");
+const utils_1 = require("../utils");
+
+const DEFAULT_MAX_CONCURRENCY = 32;
+const NOT_INITIALIZED = "Client not initialized. Call initTLS() first.";
 
 class Client {
-    static instance   = null;
-    static ready      = false;
+    static instance = null;
     static readyPromise = null;
-
-    // Instead of Piscina worker threads, we call native directly.
-    // The Go server handles concurrency — no need for CPU threads here.
-    static async init() {
-        if (Client.ready) return;
+    library;
+    pool;
+    constructor(libPath, maxConcurrency) {
+        // Loaded here as well as in the workers, so that the library never gets unloaded
+        // when idle workers exit: a Go runtime can't be unloaded safely.
+        this.library = (0, native_1.loadLibrary)(libPath);
+        // Native calls block their thread, so each request in flight needs its own.
+        this.pool = new Piscina({
+            filename: path.join(__dirname, "..", "workers", "index.js"),
+            workerData: { libPath },
+            minThreads: 1,
+            maxThreads: maxConcurrency,
+            idleTimeout: 30000,
+        });
+    }
+    static async init({ maxConcurrency = DEFAULT_MAX_CONCURRENCY } = {}) {
+        if (Client.instance) return;
+        if (!Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
+            throw new utils_1.TlsClientError("maxConcurrency must be a positive integer");
+        }
         if (!Client.readyPromise) {
-            Client.readyPromise = (async () => {
-                await native_1.LibraryHandler.validateFile(); // starts the Go server
-                Client.instance = new Client();
-                Client.ready = true;
-                Client.readyPromise = null;
-            })();
+            Client.readyPromise = (0, native_1.ensureLibrary)()
+                .then((libPath) => { Client.instance = new Client(libPath, maxConcurrency); })
+                .catch((err) => { throw new utils_1.TlsClientError(err); })
+                .finally(() => { Client.readyPromise = null; });
         }
         return Client.readyPromise;
     }
-
     static async destroy() {
-        if (!Client.instance) {
-            throw new utils_1.TlsClientError("Client not initialized. Call initTLS() first.");
-        }
-        const lib = native_1.LibraryHandler.retrieveLibrary();
-        await lib.destroyAll();
-        native_1.LibraryHandler.stopServer();
+        const client = Client.getInstance();
         Client.instance = null;
-        Client.ready    = false;
+        await client.pool.destroy();
+        client.library.destroyAll();
     }
-
     static getInstance() {
-        if (!Client.instance) {
-            throw new utils_1.TlsClientError("Client not initialized. Call initTLS() first.");
-        }
+        if (!Client.instance) throw new utils_1.TlsClientError(NOT_INITIALIZED);
         return Client.instance;
     }
-
-    // Mimics the Piscina pool.run() interface that Session.ts uses
-    get pool() {
-        const lib = native_1.LibraryHandler.retrieveLibrary();
-        return {
-            run: async (payload, options) => {
-                const name = options?.name || "request";
-                if (name === "request")        return lib.request(payload);
-                if (name === "destroySession") return lib.destroySession(payload);
-                if (name === "destroyAll")     return lib.destroyAll();
-                if (name === "freeMemory")     return lib.freeMemory(payload);
-            }
-        };
-    }
-
     static isReady() {
-        return Client.ready;
+        return Client.instance !== null;
+    }
+    async request(payload) {
+        try {
+            return await this.pool.run({ payload: JSON.stringify(payload), isByteResponse: payload.isByteResponse });
+        }
+        catch (err) {
+            throw new utils_1.TlsClientError(err);
+        }
+    }
+    destroySession(sessionId) {
+        return this.library.destroySession(JSON.stringify({ sessionId }));
     }
 }
-
 exports.Client = Client;

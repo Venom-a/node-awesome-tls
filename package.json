@@ -1,15 +1,19 @@
 {
   "name": "node-awesome-tls",
-  "version": "1.0.0",
-  "description": "Advanced TLS fingerprinting library with hexClientHello support powered by burp-awesome-tls. Bypasses Cloudflare, PerimeterX, Akamai and more.",
+  "version": "2.0.0",
+  "description": "Advanced TLS fingerprinting library with hexClientHello support powered by bogdanfinn/tls-client. Bypasses Cloudflare, PerimeterX, Akamai and more.",
   "main": "dist/index.js",
   "typings": "typings/index.d.ts",
   "repository": "https://github.com/Venom-a/node-awesome-tls",
   "author": "Venom-a",
   "license": "MIT",
   "private": false,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "node --test"
   },
   "keywords": [
     "tls",
@@ -32,13 +36,14 @@
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
-    "piscina": "^5.1.1",
+    "koffi": "^3.5.1",
+    "piscina": "^5.4.0",
     "tough-cookie": "^4.1.4"
   },
   "files": [
     "dist",
     "typings",
-    "bin",
+    "bin/.gitkeep",
     "README.md"
   ]
 }
