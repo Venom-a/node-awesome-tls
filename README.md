@@ -53,7 +53,7 @@ const { Session, ClientIdentifier, initTLS, destroyTLS } = require("node-awesome
   await initTLS(); // downloads the native library if needed, then loads it
 
   const session = new Session({
-    clientIdentifier: ClientIdentifier.chrome_131,
+    clientIdentifier: ClientIdentifier.chrome_159,
   });
 
   try {
@@ -124,7 +124,7 @@ const { Session, ClientIdentifier, initTLS, destroyTLS } = require("node-awesome
   await initTLS();
 
   const session = new Session({
-    clientIdentifier: ClientIdentifier.chrome_131,
+    clientIdentifier: ClientIdentifier.chrome_159,
     timeout: 30000,
   });
 
@@ -206,10 +206,10 @@ await destroyTLS();
 | Property | Type | Description |
 |---|---|---|
 | `hexClientHello` | `string` | Raw TLS Client Hello hex stream from Wireshark. **Highest priority.** |
-| `clientIdentifier` | `ClientIdentifier` | Named browser fingerprint e.g. `ClientIdentifier.chrome_131`. |
+| `clientIdentifier` | `ClientIdentifier` | Named browser fingerprint e.g. `ClientIdentifier.chrome_159` (default). |
 | `randomTlsExtensionOrder` | `boolean` | Shuffle the TLS extensions on every connection, as real Chromium browsers do. On by default for the `_159` profiles, off for all others. |
 | `sessionId` | `string` | Custom session ID. Sessions with the same ID share connections and cookies. Auto-generated if not provided. |
-| `headers` | `object` | Default headers for all requests in this session. |
+| `headers` | `object` | Default headers for all requests in this session. If not set, they match the browser profile (see [Default headers](#default-headers)). |
 | `headerOrder` | `string[]` | Default header order for all requests. |
 | `connectHeaders` | `object` | Headers for CONNECT requests (proxy tunneling). |
 | `proxy` | `string` | Proxy for all requests. Format: `http://user:pass@ip:port` |
@@ -332,12 +332,26 @@ confirmed_ios  confirmed_android  cloudscraper
 
 ---
 
+## Default headers
+
+A browser fingerprint only works together with that browser's headers, so each browser profile brings its own:
+
+- **No `headers` set:** the request is sent with the browser's own headers in the browser's order, including `User-Agent`, `sec-ch-ua` and `Accept-Language`.
+- **`headers` set without a `User-Agent`:** your headers are used, and the matching `User-Agent` and `sec-ch-ua` headers are added.
+- **`headers` set with a `User-Agent`:** your headers are sent unchanged. Make sure they match the profile.
+
+Set `"user-agent": null` to send no `User-Agent` at all.
+
+With `hexClientHello`, the browser version isn't known. Chrome captures get the headers of `chrome_159` and Firefox captures those of `firefox_148`, so set your own if the capture is from another version. Set your own headers for other captures and for app profiles (Zalando, Nike, MMS, Mesh, Confirmed, cloudscraper) too: their real `User-Agent` isn't known, so `node-awesome-tls` is sent.
+
+---
+
 ## Fingerprint Priority
 
 ```
 1. hexClientHello    ← Wireshark capture
 2. clientIdentifier  ← named browser profile
-3. chrome_131        ← default fallback
+3. chrome_159        ← default
 ```
 
 ---

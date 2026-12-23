@@ -1,6 +1,6 @@
 {
   "name": "node-awesome-tls",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Advanced TLS fingerprinting library with hexClientHello support powered by bogdanfinn/tls-client. Bypasses Cloudflare, PerimeterX, Akamai and more.",
   "main": "dist/index.js",
   "typings": "typings/index.d.ts",

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HTTP2_CHROME = void 0;
 exports.parseClientHello = parseClientHello;
+exports.guessSimilarProfile = guessSimilarProfile;
 const tlsError_1 = require("./tlsError");
 
 const GREASE = 0x0a0a;
@@ -157,4 +158,12 @@ function parseClientHello(hex) {
     }
     const isFirefox = !ciphers.includes(GREASE) && EXT.recordSizeLimit in data && EXT.delegatedCredentials in data;
     return { ...client, ...(isFirefox ? HTTP2_FIREFOX : HTTP2_CHROME) };
+}
+
+/** Returns the newest profile of the browser a parsed ClientHello belongs to, or null if unsure. */
+function guessSimilarProfile(client) {
+    if (client.pseudoHeaderOrder === HTTP2_FIREFOX.pseudoHeaderOrder) return "firefox_148";
+    // Only Chromium sends application settings (ALPS).
+    if (client.alpsProtocols.length) return "chrome_159";
+    return null;
 }

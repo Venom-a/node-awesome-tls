@@ -77,6 +77,5 @@ export declare class Session {
      */
     close(): Promise<any>;
     protected execute(method: Methods, url: string | URL, options?: RequestOptions): Promise<Response>;
-    private freeMemory;
-    private getDefaultHeaders;
+    private resolveHeaders;
 }
