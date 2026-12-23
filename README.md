@@ -362,8 +362,9 @@ With `hexClientHello`, the browser version isn't known. Chrome captures get the 
 |---|---|
 | Windows | x64, ia32 |
 | Linux (glibc) | x64, arm64, armv7 |
-| Linux (musl, e.g. Alpine) | x64 |
 | macOS | x64, arm64 |
+
+Alpine and other musl-based Linux systems are not supported, because they can't load Go libraries into a running process. In Docker, use a Debian-based image such as `node:22-slim`.
 
 ---
 

@@ -7,10 +7,10 @@ const { getBrowserHeaders } = require("../dist/utils/headers");
 
 let server, url;
 before(async () => {
+    await initTLS();
     server = http.createServer((req, res) => res.end(JSON.stringify(req.rawHeaders)));
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     url = `http://127.0.0.1:${server.address().port}/`;
-    await initTLS();
 });
 after(async () => {
     await destroyTLS();

@@ -15,7 +15,6 @@ const LIBRARIES = {
     "win32-x64": ["windows-64", "dll", "137232485faca9e577f9c7a11b35b3e5a7b59f64808d8df099fa9994459b4a44"],
     "win32-ia32": ["windows-32", "dll", "59e68ef62cb345ed7a123627d0acc98169a5e97426d50fcd1c64d6a71b88328a"],
     "linux-x64": ["linux-ubuntu-amd64", "so", "719ad7f9772d4a72572e4eb9c1aace289a13eaa9bf3862c32f5dce6222d5644f"],
-    "linux-x64-musl": ["linux-alpine-amd64", "so", "e2df3e4f29526d67174bafca0b4aeeebdf53942862e31c287e1e24effe18c879"],
     "linux-arm64": ["linux-arm64", "so", "9ee40f45a5336142948cc8c6a5a2f7805aaf95a975348e3faef104c90d8c5c15"],
     "linux-arm": ["linux-armv7", "so", "a5b697a4ad4a87beba89899b4d5ea6c46e7c92a3fedf4dae837313498ac3f708"],
     "darwin-x64": ["darwin-amd64", "dylib", "561a79679514b4ded5ad44dc4baa88002d0770c4d30179a7673c789efe81e08a"],
@@ -24,9 +23,12 @@ const LIBRARIES = {
 
 function getPlatformKey() {
     const key = `${process.platform}-${process.arch}`;
-    if (process.platform !== "linux") return key;
-    const isGlibc = Boolean(process.report.getReport().header.glibcVersionRuntime);
-    return isGlibc ? key : `${key}-musl`;
+    // musl refuses to load Go shared libraries at runtime, including the one built for Alpine.
+    if (process.platform === "linux" && !process.report.getReport().header.glibcVersionRuntime) {
+        throw new Error("Alpine and other musl-based Linux systems are not supported. "
+            + "Use a glibc-based one, for example the node:22-slim Docker image");
+    }
+    return key;
 }
 
 /** Downloads the shared library for this platform if needed and returns its path. */

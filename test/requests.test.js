@@ -7,6 +7,7 @@ const { Session, initTLS, destroyTLS, fetch } = require("..");
 let server, base, active = 0, peak = 0;
 
 before(async () => {
+    await initTLS();
     server = http.createServer(async (req, res) => {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -29,7 +30,6 @@ before(async () => {
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${server.address().port}`;
-    await initTLS();
 });
 
 after(async () => {
