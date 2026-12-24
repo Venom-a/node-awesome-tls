@@ -5,6 +5,7 @@ export declare class Session {
     private readonly config;
     private jar;
     private sessionId;
+    private lookupCookies;
     constructor(config?: SessionOptions);
     cookies(): Promise<import("tough-cookie").Cookie.Serialized[]>;
     /**

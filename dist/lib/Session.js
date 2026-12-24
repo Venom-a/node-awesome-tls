@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Session = void 0;
 const crypto_1 = require("crypto");
 const net_1 = require("net");
+const util_1 = require("util");
 const Cookie_1 = require("./Cookie");
 const interface_1 = require("../interface");
 const utils_1 = require("../utils");
@@ -11,6 +12,8 @@ const Response_1 = require("./Response");
 const clientHello_1 = require("../utils/clientHello");
 const profiles_1 = require("../utils/profiles");
 const headers_1 = require("../utils/headers");
+const formData_1 = require("../utils/formData");
+const proxy_1 = require("../utils/proxy");
 const __version__ = require("../../package.json").version;
 // For app profiles whose real headers are unknown.
 const DEFAULT_HEADERS = {
@@ -27,6 +30,10 @@ class Session {
     tlsProfile;
     browserHeaders;
     constructor(config = {}) {
+        (0, proxy_1.validateProxy)(config.proxy);
+        if (config.disableIPV4 && config.disableIPV6) {
+            throw new utils_1.TlsClientError("disableIPV4 and disableIPV6 can't both be set");
+        }
         this.config = config;
         this.sessionId = config.sessionId || (0, crypto_1.randomUUID)();
         if (config.hexClientHello) {
@@ -50,7 +57,7 @@ class Session {
         }
     }
     async cookies() {
-        return this.jar.fetchAllCookies();
+        return this.jar.fetchAllCookies(this.lookupCookies);
     }
     get(url, options = {}) { return this.execute("GET", url, options); }
     delete(url, options = {}) { return this.execute("DELETE", url, options); }
@@ -59,21 +66,28 @@ class Session {
     post(url, options = {}) { return this.execute("POST", url, options); }
     patch(url, options = {}) { return this.execute("PATCH", url, options); }
     put(url, options = {}) { return this.execute("PUT", url, options); }
+    /** The cookies the native library has for a URL, or null if the session isn't open. */
+    lookupCookies = (url) => (Client_1.Client.isReady() ? Client_1.Client.getInstance().getCookies(this.sessionId, url) : null);
     async close() {
+        // cookies() still works after closing, when the native library can't be asked anymore.
+        await this.jar.refresh(this.lookupCookies);
         return Client_1.Client.getInstance().destroySession(this.sessionId);
     }
     async execute(method, url, options = {}) {
-        const { headers, order, host } = prepareHeaders(this.resolveHeaders(method, options.headers ?? this.config.headers));
-        const cookies = await this.jar.mergeCookies(options.cookies || {}, url.toString());
+        (0, proxy_1.validateProxy)(options.proxy);
+        const cookies = await this.jar.addRequest(options.cookies || {}, url.toString());
+        const encoded = await encodeBody(options.body);
+        const resolved = this.resolveHeaders(method, toHeaderObject(options.headers ?? this.config.headers));
+        const { headers, order, host } = prepareHeaders(encoded.contentType ? withContentType(resolved, encoded) : resolved);
         const headerOrder = options.headerOrder || this.config.headerOrder;
         const response = await Client_1.Client.getInstance().request({
             ...this.tlsProfile,
-            ...prepareBody(options.body),
+            ...prepareBody(encoded.body),
             sessionId: this.sessionId,
             requestUrl: url.toString(),
             requestMethod: method,
             requestHostOverride: options.hostOverride || host || null,
-            requestCookies: cookies.map((cookie) => ({ ...cookie, path: "/" })),
+            requestCookies: cookies,
             headers,
             headerOrder: headerOrder ? headerOrder.map((name) => name.toLowerCase()) : order,
             connectHeaders: prepareConnectHeaders(options.connectHeaders || this.config.connectHeaders),
@@ -89,7 +103,7 @@ class Session {
             disableIPV6: this.config.disableIPV6 ?? false,
             withDebug: this.config.debug ?? false,
         });
-        await this.jar.syncCookies(response.cookies, response.target || url.toString());
+        await this.jar.addResponse(response, response.target || url.toString(), this.lookupCookies);
         return new Response_1.Response(response);
     }
     /** The headers a request is sent with when none, or no User-Agent, were given. */
@@ -110,6 +124,13 @@ class Session {
     }
 }
 exports.Session = Session;
+/** Converts Headers, Map and [name, value] lists to an object. Object.entries() finds nothing in the first two. */
+function toHeaderObject(headers) {
+    if (typeof headers?.[Symbol.iterator] !== "function") return headers;
+    const result = {};
+    for (const [name, value] of headers) result[name] = name in result ? [].concat(result[name], value) : value;
+    return result;
+}
 function prepareHeaders(input) {
     const headers = {};
     const order = [];
@@ -128,6 +149,29 @@ function prepareHeaders(input) {
     }
     return { headers, order, host };
 }
+/** Encodes forms and binary objects, which JSON would turn into "{}". Other bodies are returned unchanged. */
+async function encodeBody(body) {
+    if (body instanceof URLSearchParams) {
+        return { body: body.toString(), contentType: "application/x-www-form-urlencoded;charset=UTF-8" };
+    }
+    // Only the encoder knows the boundary, so a Content-Type given by the caller can't be right.
+    if (body instanceof FormData) return { ...await (0, formData_1.encodeFormData)(body), override: true };
+    if (body instanceof Blob) return { body: Buffer.from(await body.arrayBuffer()), contentType: body.type };
+    if (util_1.types.isAnyArrayBuffer(body)) return { body: Buffer.from(body) };
+    if (ArrayBuffer.isView(body)) return { body: Buffer.from(body.buffer, body.byteOffset, body.byteLength) };
+    // ReadableStream and Node.js streams. The native library needs the whole body at once.
+    if (typeof body?.[Symbol.asyncIterator] === "function") {
+        const chunks = [];
+        for await (const chunk of body) chunks.push(Buffer.from(chunk));
+        return { body: Buffer.concat(chunks) };
+    }
+    return { body };
+}
+function withContentType(headers, { contentType, override }) {
+    const name = Object.keys(headers).find((key) => key.toLowerCase() === "content-type");
+    if (name && !override) return headers;
+    return { ...headers, [name || "Content-Type"]: contentType };
+}
 function prepareBody(body) {
     if (body === undefined || body === null) return { requestBody: null, isByteRequest: false };
     if (body instanceof Uint8Array) {
@@ -135,8 +179,8 @@ function prepareBody(body) {
     }
     return { requestBody: typeof body === "string" ? body : JSON.stringify(body), isByteRequest: false };
 }
-function prepareConnectHeaders(headers = {}) {
-    return Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [].concat(value).map(String)]));
+function prepareConnectHeaders(headers) {
+    return Object.fromEntries(Object.entries(toHeaderObject(headers) || {}).map(([name, value]) => [name, [].concat(value).map(String)]));
 }
 /** The library wants "ip:port"; port 0 lets the system choose one. */
 function prepareLocalAddress(address) {

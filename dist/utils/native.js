@@ -67,6 +67,7 @@ function loadLibrary(libPath) {
     return {
         request: wrap(lib.func("request", "str", ["str"])),
         destroySession: wrap(lib.func("destroySession", "str", ["str"])),
+        getCookiesFromSession: wrap(lib.func("getCookiesFromSession", "str", ["str"])),
         destroyAll: wrap(lib.func("destroyAll", "str", [])),
     };
 }

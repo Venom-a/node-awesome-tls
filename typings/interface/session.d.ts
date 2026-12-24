@@ -97,13 +97,16 @@ export declare enum ClientIdentifier {
     brave_159_PSK = "brave_159_PSK"
 }
 
+/** An object, or a Headers, Map or list of [name, value] pairs. */
+export type HeadersInput = OutgoingHttpHeaders | Iterable<[string, string]>;
+
 export interface SessionOptions {
     sessionId?: string;
     hexClientHello?: string;
     /** Shuffle the TLS extensions on every connection, like Chromium browsers do. */
     randomTlsExtensionOrder?: boolean;
     clientIdentifier?: ClientIdentifier;
-    headers?: OutgoingHttpHeaders;
+    headers?: HeadersInput;
     headerOrder?: string[];
     connectHeaders?: Record<string, string[]>;
     proxy?: string;
@@ -118,7 +121,7 @@ export interface SessionOptions {
 }
 
 export interface BaseRequestOptions {
-    headers?: OutgoingHttpHeaders;
+    headers?: HeadersInput;
     headerOrder?: string[];
     connectHeaders?: Record<string, string[]>;
     followRedirects?: boolean;
@@ -143,7 +146,7 @@ export interface HeadRequestOptions extends BaseRequestOptions {}
 
 export interface fetchOptions {
     method?: Methods;
-    headers?: OutgoingHttpHeaders;
+    headers?: HeadersInput;
     body?: any;
     followRedirects?: boolean;
     proxy?: string;

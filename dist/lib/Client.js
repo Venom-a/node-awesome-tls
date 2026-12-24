@@ -14,6 +14,9 @@ class Client {
     static readyPromise = null;
     library;
     pool;
+    sessions = new Set();
+    // Sessions the library failed to create. Using or closing one crashes the process.
+    broken = new Set();
     constructor(libPath, maxConcurrency) {
         // Loaded here as well as in the workers, so that the library never gets unloaded
         // when idle workers exit: a Go runtime can't be unloaded safely.
@@ -44,7 +47,8 @@ class Client {
         const client = Client.getInstance();
         Client.instance = null;
         await client.pool.destroy();
-        client.library.destroyAll();
+        if (client.broken.size === 0) client.library.destroyAll();
+        else for (const id of client.sessions) client.destroySession(id);
     }
     static getInstance() {
         if (!Client.instance) throw new utils_1.TlsClientError(NOT_INITIALIZED);
@@ -54,14 +58,26 @@ class Client {
         return Client.instance !== null;
     }
     async request(payload) {
+        const { sessionId } = payload;
+        if (this.broken.has(sessionId)) throw new utils_1.TlsClientError("The session could not be created because of invalid options");
+        this.sessions.add(sessionId);
         try {
             return await this.pool.run({ payload: JSON.stringify(payload), isByteResponse: payload.isByteResponse });
         }
         catch (err) {
+            if (/^failed to build client/.test(err?.message)) this.broken.add(sessionId);
             throw new utils_1.TlsClientError(err);
         }
     }
+    /** Returns the cookies the library would send to a URL, or null if the session isn't open. */
+    getCookies(sessionId, url) {
+        if (!this.sessions.has(sessionId) || this.broken.has(sessionId)) return null;
+        const result = this.library.getCookiesFromSession(JSON.stringify({ sessionId, url }));
+        return result.status === 0 ? null : result.cookies || [];
+    }
     destroySession(sessionId) {
+        this.sessions.delete(sessionId);
+        if (this.broken.has(sessionId)) return { id: sessionId, success: true };
         return this.library.destroySession(JSON.stringify({ sessionId }));
     }
 }

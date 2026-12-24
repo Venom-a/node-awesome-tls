@@ -209,10 +209,10 @@ await destroyTLS();
 | `clientIdentifier` | `ClientIdentifier` | Named browser fingerprint e.g. `ClientIdentifier.chrome_159` (default). |
 | `randomTlsExtensionOrder` | `boolean` | Shuffle the TLS extensions on every connection, as real Chromium browsers do. On by default for the `_159` profiles, off for all others. |
 | `sessionId` | `string` | Custom session ID. Sessions with the same ID share connections and cookies. Auto-generated if not provided. |
-| `headers` | `object` | Default headers for all requests in this session. If not set, they match the browser profile (see [Default headers](#default-headers)). |
+| `headers` | `object` \| `Headers` | Default headers for all requests in this session. If not set, they match the browser profile (see [Default headers](#default-headers)). |
 | `headerOrder` | `string[]` | Default header order for all requests. |
 | `connectHeaders` | `object` | Headers for CONNECT requests (proxy tunneling). |
-| `proxy` | `string` | Proxy for all requests. Format: `http://user:pass@ip:port` |
+| `proxy` | `string` | Proxy for all requests. Format: `http://user:pass@ip:port`. Also `https`, `socks4`, `socks4a`, `socks5` and `socks5h`. Percent-encode special characters in the username and password. Invalid proxies throw a `TlsClientError`. |
 | `isRotatingProxy` | `boolean` | Set `true` for rotating proxies. |
 | `timeout` | `number` | Request timeout in milliseconds (default: `30000`). |
 | `insecureSkipVerify` | `boolean` | Skip SSL certificate verification (default: `false`). |
@@ -244,11 +244,11 @@ await destroyTLS();
 
 | Parameter | Type | Description |
 |---|---|---|
-| `headers` | `object` | Request headers (overrides session headers). |
-| `body` | `any` | Request body for POST/PUT/PATCH. Strings and `Buffer`s are sent as is, other values as JSON. |
+| `headers` | `object` \| `Headers` | Request headers (overrides session headers). A `Headers` object sorts its names, so use a plain object if the order matters. |
+| `body` | `any` | Request body for POST/PUT/PATCH. Strings, `Buffer`s, `ArrayBuffer`s and `Blob`s are sent as is (a `Blob`'s type becomes the `Content-Type` if you set none), `FormData` and `URLSearchParams` as forms with the matching `Content-Type`, other values as JSON. Streams are read completely before the request is sent. |
 | `proxy` | `string` | Per-request proxy. Format: `http://user:pass@ip:port` |
 | `isRotatingProxy` | `boolean` | Set `true` for rotating proxies. |
-| `cookies` | `object` | Cookies to send. They are kept for the rest of the session. |
+| `cookies` | `object` | Cookies to send. They are kept for the rest of the session. `null` and `undefined` are skipped. Values with `;`, `\` or non-ASCII characters are rejected, so encode those first. |
 | `followRedirects` | `boolean` | Follow redirects (default: `false`). |
 | `byteResponse` | `boolean` | Return body as plain base64 (for binary responses). |
 | `hostOverride` | `string` | Override the Host header. |
