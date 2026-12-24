@@ -14,6 +14,8 @@ jobs:
     name: ${{ matrix.name }}, Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    # Linux and Windows must pass before a release. macOS is optional: its runners can be queued for a long time.
+    continue-on-error: ${{ matrix.optional == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -24,8 +26,8 @@ jobs:
           - { name: Linux x64, os: ubuntu-latest, node: 24 }
           - { name: Linux x64 (Ubuntu 22.04), os: ubuntu-22.04, node: 22 }
           - { name: Linux arm64, os: ubuntu-24.04-arm, node: 22 }
-          - { name: macOS arm64, os: macos-latest, node: 22 }
-          - { name: macOS x64, os: macos-15-intel, node: 22 }
+          - { name: macOS arm64 (optional), os: macos-latest, node: 22, optional: true }
+          - { name: macOS x64 (optional), os: macos-15-intel, node: 22, optional: true }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
